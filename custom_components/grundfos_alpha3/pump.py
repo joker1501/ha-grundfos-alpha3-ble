@@ -94,6 +94,7 @@ class Session:
         self.destination = destination
         self.notifications = 0
         self.valid_frames = 0
+        self.telemetry_disconnected = False
         self.queue = asyncio.Queue()
         self.buffer = bytearray()
 
@@ -128,9 +129,19 @@ class Session:
                     return value
 
     async def read_optional(self, obj, header):
+        return await self.optional_value(obj, lambda f: typed_payload(f, header))
+
+    async def optional_value(self, obj, decode, *, apdu_class=10):
+        if self.telemetry_disconnected:
+            return None
         try:
-            return await self.read(obj, lambda f: typed_payload(f, header))
+            return await self.read(obj, decode, apdu_class=apdu_class)
         except (PumpError, TimeoutError):
+            return None
+        except (BleakError, OSError) as err:
+            # Keep completed measurements. A following poll starts a fresh session.
+            self.telemetry_disconnected = True
+            _LOGGER.debug("Bluetooth error during optional GENI read %s: %r", obj.hex(), err)
             return None
 
     async def write_setting(self, state, mode, head):
@@ -145,7 +156,10 @@ class Session:
 
         register = None
         if head is not None:
-            register = await self.read_optional(REGISTER, REGISTER_TYPE)
+            try:
+                register = await self.read(REGISTER, lambda frame: typed_payload(frame, REGISTER_TYPE))
+            except (PumpError, TimeoutError):
+                register = None
         before = state
         if head is not None:
             state = await self.read(OBJECT, operating_state)
@@ -219,10 +233,7 @@ class Session:
         block = await self.read_optional(POWER_OBJECT, POWER_TYPE)
         hydraulic = await self.read_optional(HYDRAULIC_OBJECT, HYDRAULIC_TYPE)
         energy = await self.read_optional(ENERGY_OBJECT, ENERGY_TYPE)
-        try:
-            alarm = await self.read(bytes((0x4B,)), alarm_value, apdu_class=5)
-        except (PumpError, TimeoutError):
-            alarm = None
+        alarm = await self.optional_value(bytes((0x4B,)), alarm_value, apdu_class=5)
         return Snapshot(
             mode=state[1], head=head_value(state), watts=measurement(block, 12),
             flow=measurement(hydraulic, factor=3600),
@@ -274,7 +285,13 @@ class Pump:
                             _LOGGER.debug("Bluetooth cleanup failed", exc_info=True)
                         raise
                     stage = "disconnect_failed"
-                    await client.disconnect()
+                    try:
+                        await client.disconnect()
+                    except (BleakError, OSError):
+                        # A confirmed result remains valid if the peer already closed the link.
+                        if not session.telemetry_disconnected or client.is_connected:
+                            raise
+                        _LOGGER.debug("Pump already disconnected after a confirmed read", exc_info=True)
                     return result
             except (BleakError, TimeoutError, OSError, NotImplementedError) as err:
                 raise PumpError(f"{stage}: {err!r}", reason=stage) from err

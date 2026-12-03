@@ -14,4 +14,4 @@ class MotorRunning(PumpEntity, BinarySensorEntity):
 
     @property
     def is_on(self):
-        return self.coordinator.data.running
+        return getattr(self.coordinator.data, "running", None)

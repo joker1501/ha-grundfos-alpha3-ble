@@ -9,6 +9,8 @@ Inoffizielle Integration für die Grundfos ALPHA3 mit eingebautem Bluetooth. Hom
 3. Öffne **Grundfos ALPHA3 USB-Bluetooth** in HACS, wähle **Herunterladen** und starte Home Assistant neu.
 4. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen** und wähle **Grundfos ALPHA3 USB-Bluetooth**.
 
+Nach dem Neustart findest du die Sensoren unter **Einstellungen → Geräte & Dienste → Grundfos ALPHA3 USB-Bluetooth**. Beim bestehenden Pumpeneintrag beginnt die erste Messung nach etwa einer Minute. Bis eine Antwort eingeht, zeigt Home Assistant die Entitäten als „Nicht verfügbar“. Bei einem Abbruch nach Empfang der Leistungsdaten kann die Wattzahl bereits erscheinen, während weitere Messwerte noch fehlen. Wenn alle Entitäten leer bleiben, suche unter **Einstellungen → System → Protokolle** nach `ALPHA3-Abfrage`.
+
 ## Installation mit Git
 
 Bei Home Assistant OS öffne das Web-Terminal der App **Terminal & SSH**. Der folgende Block setzt Git und den Zugriff auf den Konfigurationsordner voraus. Falls `git` fehlt, ergänze `git` in der Option `apks` der Terminal-App und starte die App neu.
@@ -38,4 +40,4 @@ Eine bestehende Heizungssteuerung kann die Entität **Soll-Förderhöhe** mit de
 
 Als Rückmeldung dienen unter anderem Leistungsaufnahme, Drehzahl, Ist-Förderhöhe und Volumenstrom. Eine optionale Automationsvorlage kann den Sollwert aus Ventilstellungen und Außentemperatur berechnen. Wenn die bestehende Steuerung den Sollwert vorgibt, genügt die Integration allein. [Anleitung mit Betriebsarten, Messwerten und Vorlage](Anleitung.txt)
 
-Version 0.3.0 wurde mit Home Assistant 2026.12 und einer simulierten Pumpe geprüft. Der Test an einer physischen ALPHA3 steht aus. Die Bluetooth-Protokollimplementierung basiert auf dem ALPHA3-Projekt von Seba65439. [Protokollreferenz](https://github.com/Seba65439/esphome-grundfos-alpha3) · [MIT-Lizenz](LICENSE)
+Version 0.3.4 wurde mit Home Assistant 2026.12 und einer simulierten Pumpe geprüft. Der Test an einer physischen ALPHA3 steht aus. Die Bluetooth-Protokollimplementierung basiert auf dem ALPHA3-Projekt von Seba65439. [Protokollreferenz](https://github.com/Seba65439/esphome-grundfos-alpha3) · [MIT-Lizenz](LICENSE)

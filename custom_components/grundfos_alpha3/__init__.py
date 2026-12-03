@@ -30,12 +30,13 @@ class AlphaCoordinator(DataUpdateCoordinator):
         try:
             return await self.pump.exchange()
         except PumpError as err:
-            raise UpdateFailed(str(err)) from err
+            raise UpdateFailed(f"ALPHA3-Abfrage ({err.reason}): {err}") from err
 
 
 async def async_setup_entry(hass, entry):
     coordinator = AlphaCoordinator(hass, entry)
-    await coordinator.async_config_entry_first_refresh()
+    # Register known entities even when the pump is temporarily out of range.
+    # The first entity listener starts the regular 60-second polling cycle.
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

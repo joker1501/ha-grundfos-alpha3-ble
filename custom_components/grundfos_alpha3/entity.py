@@ -14,3 +14,7 @@ class PumpEntity(CoordinatorEntity):
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.unique_id)},
                                             manufacturer="Grundfos", model="ALPHA3",
                                             name=entry.title)
+
+    @property
+    def available(self):
+        return super().available and self.coordinator.data is not None

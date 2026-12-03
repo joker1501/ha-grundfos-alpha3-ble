@@ -25,7 +25,7 @@ class HeadSetpoint(PumpEntity, NumberEntity):
 
     @property
     def native_value(self):
-        head = self.coordinator.data.head
+        head = getattr(self.coordinator.data, "head", None)
         return None if head is None else round(head, 1)
 
     async def async_set_native_value(self, value):

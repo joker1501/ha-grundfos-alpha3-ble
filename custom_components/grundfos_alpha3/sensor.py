@@ -42,4 +42,4 @@ class PumpSensor(PumpEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return getattr(self.coordinator.data, self.field)
+        return getattr(self.coordinator.data, self.field, None)
