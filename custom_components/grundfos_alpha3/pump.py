@@ -1,6 +1,7 @@
 """One paired Bluetooth session per read or confirmed control operation."""
 import asyncio
 from dataclasses import dataclass
+import logging
 import math
 import struct
 
@@ -9,6 +10,8 @@ from bleak_retry_connector import establish_connection
 from homeassistant.components import bluetooth
 
 from .protocol import CHARACTERISTIC, OBJECT, TYPE_HEADER, change_mode, operating_state, replies, request
+
+_LOGGER = logging.getLogger(__name__)
 
 POWER_OBJECT = bytes.fromhex("57 00 45")
 HYDRAULIC_OBJECT = bytes.fromhex("5d 01 21")
@@ -29,6 +32,10 @@ PA_PER_METER = 9806.65
 
 class PumpError(Exception):
     """A connection or pump response could not be verified."""
+
+    def __init__(self, message, *, reason="cannot_connect"):
+        super().__init__(message)
+        self.reason = reason
 
 
 def head_value(state):
@@ -159,9 +166,21 @@ class Session:
                 return actual
         raise PumpError("Die Pumpe hat die Änderung nicht bestätigt. Bitte den Istwert prüfen.")
 
-    async def exchange(self, mode, head):
-        await self.client.start_notify(CHARACTERISTIC, self.notified)
-        state = await self.read(OBJECT, operating_state)
+    async def initial_state(self):
+        try:
+            await self.client.start_notify(CHARACTERISTIC, self.notified)
+        except (BleakError, TimeoutError, OSError, NotImplementedError) as err:
+            raise PumpError(f"GENI-Benachrichtigungen: {err!r}", reason="notify_failed") from err
+        try:
+            return await self.read(OBJECT, operating_state)
+        except (BleakError, TimeoutError, OSError, PumpError) as err:
+            raise PumpError(f"Lesen des Betriebszustands: {err!r}", reason="state_read_failed") from err
+
+    async def exchange(self, mode, head, *, setup_only=False):
+        state = await self.initial_state()
+        if setup_only:
+            return
+
         state = await self.write_setting(state, mode, head)
         block = await self.read_optional(POWER_OBJECT, POWER_TYPE)
         hydraulic = await self.read_optional(HYDRAULIC_OBJECT, HYDRAULIC_TYPE)
@@ -192,22 +211,33 @@ class Pump:
         self.address = address
         self.lock = asyncio.Lock()
 
-    async def exchange(self, mode=None, *, head=None):
+    async def exchange(self, mode=None, *, head=None, setup_only=False):
         if head is not None and (mode is not None or not MIN_HEAD <= head <= MAX_HEAD
                                  or abs(round(head, 1) - head) > 0.000001):
             raise PumpError("Förderhöhe in 0,1-m-Schritten zwischen 0,5 m und 5,0 m eingeben.")
         async with self.lock:
             device = bluetooth.async_ble_device_from_address(self.hass, self.address, connectable=True)
             if device is None:
-                raise PumpError("Pumpe außer Reichweite oder Bluetooth-Stick nicht verfügbar.")
+                raise PumpError("Pumpe außer Reichweite oder Bluetooth-Stick nicht verfügbar.", reason="address_not_seen")
+            stage = "connect_failed"
             try:
                 async with asyncio.timeout(85):
                     client = await establish_connection(BleakClient, device, "Grundfos ALPHA3",
                                                         max_attempts=2, timeout=60)
                     try:
+                        stage = "pair_failed"
                         await client.pair()
-                        return await Session(client).exchange(mode, head)
-                    finally:
-                        await client.disconnect()
+                        stage = "exchange_failed"
+                        result = await Session(client).exchange(mode, head, setup_only=setup_only)
+                    except BaseException:
+                        # Keep the pairing/read error if cleanup also fails.
+                        try:
+                            await client.disconnect()
+                        except (BleakError, TimeoutError, OSError, NotImplementedError):
+                            _LOGGER.debug("Bluetooth cleanup failed", exc_info=True)
+                        raise
+                    stage = "disconnect_failed"
+                    await client.disconnect()
+                    return result
             except (BleakError, TimeoutError, OSError, NotImplementedError) as err:
-                raise PumpError(f"Bluetooth-Verbindung oder Rückmeldung fehlgeschlagen ({type(err).__name__}).") from err
+                raise PumpError(f"{stage}: {err!r}", reason=stage) from err

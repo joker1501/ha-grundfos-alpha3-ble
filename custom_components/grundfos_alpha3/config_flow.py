@@ -70,7 +70,7 @@ class AlphaFlow(config_entries.ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(address)
         self._abort_if_unique_id_configured()
         try:
-            await Pump(self.hass, address).exchange()
+            await Pump(self.hass, address).exchange(setup_only=True)
         except PumpError as err:
             _LOGGER.warning("ALPHA3 setup failed for %s: %s", address, err, exc_info=True)
-            errors["base"] = "cannot_connect"
+            errors["base"] = err.reason

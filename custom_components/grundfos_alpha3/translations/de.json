@@ -14,7 +14,13 @@
       "cannot_connect": "Kein gültiger ALPHA3-Betriebszustand empfangen. Prüfe Adresse, Bluetooth-Stick und Reichweite. Trenne Grundfos GO und bestätige das Koppeln an der Pumpe.",
       "no_adapter": "Home Assistant meldet keinen aktiven Bluetooth-Adapter für Verbindungen. Prüfe deinen Stick unter Einstellungen → Geräte & Dienste → Bluetooth.",
       "address_not_seen": "Innerhalb von 20 Sekunden wurde kein Signal dieser Adresse über einen verbindungsfähigen Adapter empfangen. Prüfe die Bluetooth-Adresse der Pumpe und die Reichweite des Sticks.",
-      "no_candidate": "Bei der Suche wurde kein Grundfos-Gerät erkannt. Trenne Grundfos GO und prüfe im Bluetooth-Advertisement-Monitor, welche Geräte der Stick empfängt."
+      "no_candidate": "Bei der Suche wurde kein Grundfos-Gerät erkannt. Trenne Grundfos GO und prüfe im Bluetooth-Advertisement-Monitor, welche Geräte der Stick empfängt.",
+      "connect_failed": "Bluetooth-Verbindungsaufbau fehlgeschlagen. Die Adresse wurde erkannt. Trenne Grundfos GO und prüfe das HA-Protokoll.",
+      "pair_failed": "Bluetooth-Kopplung fehlgeschlagen. Bestätige die Verbindung an der blinkenden Pumpe mit einem kurzen Tastendruck. Die Bluetooth-Fehlerursache steht im HA-Protokoll.",
+      "notify_failed": "Bluetooth-Kopplung abgeschlossen. Das Abonnieren der Grundfos-Rückmeldungen ist fehlgeschlagen.",
+      "state_read_failed": "Bluetooth-Kopplung abgeschlossen. Beim ersten Lesen hat die Pumpe keinen auswertbaren Betriebszustand geliefert.",
+      "exchange_failed": "Fehler während der Pumpenabfrage. Details stehen im HA-Protokoll.",
+      "disconnect_failed": "Der Pumpenwert wurde gelesen. Beim Trennen der Bluetooth-Verbindung ist ein Fehler aufgetreten."
     },
     "abort": {
       "already_configured": "Diese Pumpe ist bereits eingerichtet."
