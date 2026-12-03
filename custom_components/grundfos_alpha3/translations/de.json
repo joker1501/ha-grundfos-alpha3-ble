@@ -3,14 +3,21 @@
     "step": {
       "user": {
         "title": "ALPHA3 über Bluetooth koppeln",
-        "description": "Gib die Bluetooth-Adresse deiner ALPHA3 mit eingebautem Bluetooth ein. Erkannte Kandidaten: {devices}. Schließe Grundfos GO und drücke die Verbindungstaste an der richtigen Pumpe, sobald sie beim Koppeln blau blinkt.",
-        "data": {"address": "Bluetooth-Adresse der ALPHA3"}
+        "description": "Erkannte Kandidaten: {devices}. Lass das Adressfeld leer und bestätige, um bis zu 20 Sekunden zu suchen. Bei einem Treffer wird die Adresse vorgeschlagen. Zum Koppeln bestätige die Adresse deiner ALPHA3, trenne Grundfos GO und drücke die Funktaste an der Pumpe kurz, sobald das Verbindungssymbol blau blinkt.",
+        "data": {
+          "address": "Bluetooth-Adresse der ALPHA3"
+        }
       }
     },
     "error": {
       "invalid_address": "Adresse im Format AA:BB:CC:DD:EE:FF eingeben.",
-      "cannot_connect": "Kein gültiger ALPHA3-Betriebszustand empfangen. Prüfe Adresse, Bluetooth-Stick und Reichweite. Trenne Grundfos GO und bestätige das Koppeln an der Pumpe."
+      "cannot_connect": "Kein gültiger ALPHA3-Betriebszustand empfangen. Prüfe Adresse, Bluetooth-Stick und Reichweite. Trenne Grundfos GO und bestätige das Koppeln an der Pumpe.",
+      "no_adapter": "Home Assistant meldet keinen aktiven Bluetooth-Adapter für Verbindungen. Prüfe deinen Stick unter Einstellungen → Geräte & Dienste → Bluetooth.",
+      "address_not_seen": "Innerhalb von 20 Sekunden wurde kein Signal dieser Adresse über einen verbindungsfähigen Adapter empfangen. Prüfe die Bluetooth-Adresse der Pumpe und die Reichweite des Sticks.",
+      "no_candidate": "Bei der Suche wurde kein Grundfos-Gerät erkannt. Trenne Grundfos GO und prüfe im Bluetooth-Advertisement-Monitor, welche Geräte der Stick empfängt."
     },
-    "abort": {"already_configured": "Diese Pumpe ist bereits eingerichtet."}
+    "abort": {
+      "already_configured": "Diese Pumpe ist bereits eingerichtet."
+    }
   }
 }

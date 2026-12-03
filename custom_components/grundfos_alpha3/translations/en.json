@@ -1,11 +1,23 @@
 {
   "config": {
-    "step": {"user": {
-      "title": "Pair your ALPHA3",
-      "description": "Enter the address of your ALPHA3 with built-in Bluetooth. Candidates: {devices}. Close Grundfos GO. Press the pump's connect button when its blue light flashes during pairing.",
-      "data": {"address": "Pump Bluetooth address"}
-    }},
-    "error": {"invalid_address": "Enter an address such as AA:BB:CC:DD:EE:FF.", "cannot_connect": "Could not read the ALPHA3 operating state. Check address, adapter and range, disconnect Grundfos GO and confirm pairing at the pump."},
-    "abort": {"already_configured": "Pump already configured."}
+    "step": {
+      "user": {
+        "title": "Pair your ALPHA3",
+        "description": "Candidates: {devices}. Submit an empty address to search for up to 20 seconds. If one device is found, its address is suggested. To pair, disconnect Grundfos GO, confirm your pump’s address and briefly press its connect button when its blue indicator flashes.",
+        "data": {
+          "address": "Pump Bluetooth address"
+        }
+      }
+    },
+    "error": {
+      "invalid_address": "Enter an address such as AA:BB:CC:DD:EE:FF.",
+      "cannot_connect": "Could not read the ALPHA3 operating state. Check address, adapter and range, disconnect Grundfos GO and confirm pairing at the pump.",
+      "no_adapter": "Home Assistant reports no active connectable Bluetooth adapter. Check your adapter under Settings → Devices & services → Bluetooth.",
+      "address_not_seen": "No signal from this address was received on a connectable adapter within 20 seconds. Check the pump Bluetooth address and adapter range.",
+      "no_candidate": "No Grundfos device was recognised during the scan. Disconnect Grundfos GO and check the Bluetooth advertisement monitor."
+    },
+    "abort": {
+      "already_configured": "Pump already configured."
+    }
   }
 }

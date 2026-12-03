@@ -1,4 +1,4 @@
-Grundfos ALPHA3 USB-Bluetooth für Home Assistant (0.3.0)
+Grundfos ALPHA3 USB-Bluetooth für Home Assistant (0.3.1)
 
 Für eine ALPHA3 mit eingebautem Bluetooth, insbesondere Modell B. Vorgesehen für
 Home Assistant mit lokalem Bluetooth-LE-Stick unter Linux / Home Assistant OS.
@@ -111,8 +111,10 @@ Einrichten
    Integration hinzufügen“ und suche „Grundfos ALPHA3 USB-Bluetooth“.
 4. Trenne Grundfos GO von der Pumpe. Im Einrichtungsdialog stehen erkannte
    Grundfos-Geräte samt Bluetooth-Adresse. Übernimm die Adresse deiner ALPHA3.
-   Falls sie fehlt, öffne unter Bluetooth den Advertisement Monitor und suche die
-   Pumpe in Reichweite. Prüfe bei mehreren Pumpen die Adresse sorgfältig.
+   Wenn sie fehlt, lass das Adressfeld leer und bestätige. Die Suche wartet bis
+   zu 20 Sekunden. Bei genau einem Kandidaten wird die Adresse vorgeschlagen.
+   Bei mehreren Geräten wähle die Adresse deiner Pumpe. Falls kein Signal
+   ankommt, prüfe unter Bluetooth den Advertisement Monitor und die Reichweite.
 5. Bestätige den Dialog. Wenn das blaue Funksymbol an der Pumpe blinkt, drücke
    kurz ihre Verbindungstaste. Der Dialog prüft die Kopplung mit einem Lesezugriff.
 6. Öffne die Geräteseite und dort „Betriebsart“. Vergleiche den angezeigten Modus
