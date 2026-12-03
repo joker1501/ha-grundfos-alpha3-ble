@@ -50,7 +50,7 @@ def head_value(state):
 
 @dataclass(frozen=True)
 class Snapshot:
-    mode: int
+    mode: int | None
     head: float | None
     watts: float | None
     flow: float | None
@@ -65,7 +65,7 @@ class Snapshot:
     running: bool | None
     energy: float | None
     alarm_code: int | None
-    control_mode: str
+    control_mode: str | None
 
 
 def measurement(block, offset=0, *, factor=1.0, signed=False, fmt=">f"):
@@ -189,53 +189,69 @@ class Session:
                 return actual
         raise PumpError("Die Pumpe hat die Änderung nicht bestätigt. Bitte den Istwert prüfen.")
 
-    async def initial_state(self):
+    async def first_reply(self, *, require_state):
+        """Read a confirmed state for control, or accept telemetry when polling."""
         try:
             await self.client.start_notify(CHARACTERISTIC, self.notified)
         except (BleakError, TimeoutError, OSError, NotImplementedError) as err:
             raise PumpError(f"GENI-Benachrichtigungen: {err!r}", reason="notify_failed") from err
+
+        other = ESPHOME_ADDRESS if self.destination == CONTROL_ADDRESS else CONTROL_ADDRESS
+        rejected = None
         try:
-            try:
-                return await self.read(OBJECT, operating_state, timeout=8)
-            except TimeoutError:
-                # The ESPHome ALPHA3 reader uses 0xE7. Verify telemetry on
-                # the alternate address before using its operating state.
-                self.destination = (ESPHOME_ADDRESS if self.destination == CONTROL_ADDRESS
-                                    else CONTROL_ADDRESS)
+            for address in (self.destination, other):
+                self.destination = address
                 self.buffer.clear()
-                await self.read(POWER_OBJECT, lambda f: typed_payload(f, POWER_TYPE), timeout=8)
-            try:
-                return await self.read(OBJECT, operating_state, timeout=8)
-            except (TimeoutError, PumpError) as err:
-                raise PumpError(
-                    f"GENI 0x{self.destination:02X}: Leistungsdaten empfangen, Betriebszustand fehlt.",
-                    reason="telemetry_without_state",
-                ) from err
-        except PumpError as err:
-            if err.reason != "cannot_connect":
-                raise
-            raise PumpError(f"Lesen des Betriebszustands: {err}", reason="state_read_failed") from err
-        except TimeoutError as err:
-            reason = "unrecognised_reply" if self.notifications else "no_notifications"
-            raise PumpError(
-                f"GENI-Erstabfrage: {self.notifications} BLE-Benachrichtigungen, "
-                f"{self.valid_frames} gültige Antworttelegramme.", reason=reason,
-            ) from err
+                block = None
+                if not require_state or address == other:
+                    block = await self.read_optional(POWER_OBJECT, POWER_TYPE)
+                    if block is not None and not require_state:
+                        state = await self.optional_value(OBJECT, operating_state)
+                        return state, block
+                    if self.telemetry_disconnected:
+                        raise PumpError("Bluetooth-Verbindung bei der Leistungsabfrage abgebrochen.",
+                                        reason="state_read_failed")
+                    if require_state and block is None:
+                        continue
+
+                try:
+                    state = await self.read(OBJECT, operating_state, timeout=8)
+                    return state, None
+                except (TimeoutError, PumpError) as err:
+                    if block is not None:
+                        raise PumpError(
+                            f"GENI 0x{address:02X}: Leistungsdaten empfangen, Betriebszustand fehlt.",
+                            reason="telemetry_without_state",
+                        ) from err
+                    if isinstance(err, PumpError):
+                        rejected = err
         except (BleakError, OSError) as err:
-            raise PumpError(f"Lesen des Betriebszustands: {err!r}", reason="state_read_failed") from err
+            raise PumpError(f"Erstabfrage: {err!r}", reason="state_read_failed") from err
+
+        if rejected is not None:
+            raise PumpError(f"Lesen des Betriebszustands: {rejected}", reason="state_read_failed") from rejected
+        reason = "unrecognised_reply" if self.notifications else "no_notifications"
+        raise PumpError(
+            f"GENI-Erstabfrage: {self.notifications} BLE-Benachrichtigungen, "
+            f"{self.valid_frames} gültige Antworttelegramme.", reason=reason,
+        )
 
     async def exchange(self, mode, head, *, setup_only=False):
-        state = await self.initial_state()
+        changing = mode is not None or head is not None
+        state, block = await self.first_reply(require_state=changing or setup_only)
         if setup_only:
             return
 
-        state = await self.write_setting(state, mode, head)
-        block = await self.read_optional(POWER_OBJECT, POWER_TYPE)
+        if changing:
+            state = await self.write_setting(state, mode, head)
+        if block is None:
+            block = await self.read_optional(POWER_OBJECT, POWER_TYPE)
         hydraulic = await self.read_optional(HYDRAULIC_OBJECT, HYDRAULIC_TYPE)
         energy = await self.read_optional(ENERGY_OBJECT, ENERGY_TYPE)
         alarm = await self.optional_value(bytes((0x4B,)), alarm_value, apdu_class=5)
         return Snapshot(
-            mode=state[1], head=head_value(state), watts=measurement(block, 12),
+            mode=state[1] if state is not None else None,
+            head=head_value(state) if state is not None else None, watts=measurement(block, 12),
             flow=measurement(hydraulic, factor=3600),
             measured_head=measurement(hydraulic, 4, factor=1 / PA_PER_METER),
             rpm=measurement(block, 20),
@@ -246,7 +262,8 @@ class Session:
             motor_temperature=measurement(block, 32, signed=True),
             running=bool(block[36]) if block is not None and block[36] in (0, 1) else None,
             energy=measurement(energy, fmt=">d", factor=1 / 3600000),
-            alarm_code=alarm, control_mode=CONTROL_MODES.get(state[2], f"Code {state[2]}"),
+            alarm_code=alarm,
+            control_mode=CONTROL_MODES.get(state[2], f"Code {state[2]}") if state is not None else None,
         )
 
 
