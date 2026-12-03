@@ -2,7 +2,30 @@
 
 Inoffizielle Integration für die Grundfos ALPHA3 mit eingebautem Bluetooth. Home Assistant verbindet sich über einen lokalen Bluetooth-LE-Adapter mit der Pumpe.
 
-## Installation
+## Direkt aus dem privaten GitHub-Repository installieren
+
+Bei Home Assistant OS öffne das Web-Terminal der App **Terminal & SSH**. Der folgende Block setzt Git und den Zugriff auf den Konfigurationsordner voraus. Falls `git` fehlt, ergänze `git` in der Option `apks` der Terminal-App und starte die App neu.
+
+```sh
+(
+  set -e
+  cd /config
+  test -f configuration.yaml
+  alpha3_tmp=$(mktemp -d)
+  trap 'rm -rf "$alpha3_tmp"' EXIT
+  git clone --depth 1 https://github.com/joker1501/ha-grundfos-alpha3-ble.git "$alpha3_tmp/repo"
+  mkdir -p custom_components
+  cp -R "$alpha3_tmp/repo/custom_components/grundfos_alpha3" custom_components/
+)
+```
+
+Wenn GitHub Zugangsdaten abfragt, verwende deinen GitHub-Benutzernamen und gib bei der Passwortabfrage einen _fine-grained personal access token_ ein. Beschränke ihn auf dieses Repository mit **Contents → Read-only**. [GitHub-Token erstellen](https://github.com/settings/personal-access-tokens/new)
+
+Starte anschließend Home Assistant neu. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Grundfos ALPHA3 USB-Bluetooth**. Zum Aktualisieren führe den Block erneut aus und starte Home Assistant neu. Die Heizkreis-Vorlage ist für die Ansteuerung durch deine eigene Heizungssteuerung optional.
+
+HACS unterstützt ausschließlich öffentliche GitHub-Repositories. [HACS-Dokumentation](https://www.hacs.xyz/docs/publish/start/#general-requirements)
+
+## Installation per ZIP
 
 1. Lade das Repository über **Code → Download ZIP** herunter und entpacke es.
 2. Kopiere `custom_components/grundfos_alpha3` in den Konfigurationsordner von Home Assistant und starte Home Assistant neu.
