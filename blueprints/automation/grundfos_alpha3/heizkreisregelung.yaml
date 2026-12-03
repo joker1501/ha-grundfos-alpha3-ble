@@ -1,0 +1,148 @@
+blueprint:
+  name: "Grundfos ALPHA3 – Förderhöhe nach Heizbedarf"
+  description: >
+    Führt den Drucksollwert der ALPHA3 alle zwei Minuten dem Heizbedarf nach.
+    Wähle die Soll-Förderhöhe der Pumpe und entweder einzelne Heizkreise oder
+    den Bedarf deiner vorhandenen Heizungssteuerung in Prozent. Verwende
+    Normalbetrieb mit manueller Konstantdruck- oder Proportionaldruckregelung.
+    Wähle die Druckgrenzen passend zur Anlage im zulässigen Bereich aus Grundfos GO.
+  domain: automation
+  input:
+    setpoint:
+      name: Soll-Förderhöhe der ALPHA3
+      selector:
+        entity: {filter: [{integration: grundfos_alpha3, domain: number}]}
+    circuits:
+      name: Heizkreise
+      description: >
+        Pro Kreis eine Entität. Unterstützt werden Ein/Aus (ein = geöffnet),
+        Ventile mit Position oder Offen/Geschlossen sowie Öffnungssensoren
+        mit Einheit %. Alle Kreise haben das gleiche Gewicht.
+      default: []
+      selector:
+        entity: {multiple: true, filter: [{domain: [binary_sensor, switch, input_boolean, valve, sensor, number, input_number]}]}
+    demand:
+      name: Optionaler Bedarf der eigenen Heizungssteuerung
+      description: >
+        Sensor oder Helfer mit Einheit % (0 bis 100). Wenn ausgewählt,
+        bestimmt er den Bedarf allein. Für gewichtete Heizkreise geeignet.
+      default: ""
+      selector:
+        entity: {filter: [{domain: [sensor, number, input_number], unit_of_measurement: "%"}]}
+    low:
+      name: Soll-Förderhöhe bei geschlossenen Kreisen
+      selector:
+        number: {min: 0.5, max: 5.0, step: 0.1, unit_of_measurement: m, mode: box}
+    high:
+      name: Soll-Förderhöhe bei vollem Bedarf
+      selector:
+        number: {min: 0.5, max: 5.0, step: 0.1, unit_of_measurement: m, mode: box}
+    ramp:
+      name: Maximale Änderung je Zwei-Minuten-Takt
+      default: 0.2
+      selector:
+        number: {min: 0.1, max: 1, step: 0.1, unit_of_measurement: m}
+    open_delay:
+      name: Öffnungszeit bei Ein/Aus-Signalen
+      description: >
+        Ein neu eingeschalteter Antrieb zählt nach dieser Zeit als offen.
+        Bei tatsächlicher Endlagenrückmeldung auf 0 stellen.
+      default: 3
+      selector:
+        number: {min: 0, max: 15, step: 1, unit_of_measurement: min}
+    outdoor:
+      name: Optionaler Außentemperatur-Sensor
+      default: ""
+      selector:
+        entity: {filter: [{domain: sensor, device_class: temperature}]}
+    cold_bonus:
+      name: Zuschlag bei Kälte
+      description: >
+        Ab +10 °C kein Zuschlag. Bis −10 °C wächst er linear auf diesen Wert,
+        gewichtet mit dem Bedarf. Die obere Druckgrenze gilt immer.
+      default: 0
+      selector:
+        number: {min: 0, max: 2, step: 0.1, unit_of_measurement: m}
+mode: single
+max_exceeded: silent
+triggers:
+  - trigger: time_pattern
+    minutes: "/2"
+variables:
+  pump: !input setpoint
+  zones: !input circuits
+  demand_entity: !input demand
+  lower: !input low
+  upper: !input high
+  max_change: !input ramp
+  delay_minutes: !input open_delay
+  outdoor_entity: !input outdoor
+  bonus: !input cold_bonus
+actions:
+  - variables:
+      fraction: >-
+        {% if demand_entity %}
+          {% set v = states(demand_entity) | float(-1) %}
+          {{ v / 100 if state_attr(demand_entity, 'unit_of_measurement') == '%' and 0 <= v <= 100 else -1 }}
+        {% else %}
+          {% set ns = namespace(total=0.0, valid=true) %}
+          {% for e in zones %}
+            {% set s = states(e) %}
+            {% set d = e.split('.')[0] %}
+            {% set pct = state_attr(e, 'current_position') %}
+            {% if s in ['unknown','unavailable'] %}
+              {% set ns.valid = false %}
+            {% elif d == 'valve' and pct is not none %}
+              {% if is_number(pct) and 0 <= pct|float <= 100 %}
+                {% set ns.total = ns.total + pct|float / 100 %}
+              {% else %}
+                {% set ns.valid = false %}
+              {% endif %}
+            {% elif d == 'valve' and s in ['open','closed'] %}
+              {% set ns.total = ns.total + (1 if s == 'open' else 0) %}
+            {% elif d in ['binary_sensor','switch','input_boolean'] and s in ['on','off'] %}
+              {% if s == 'on' and as_timestamp(now()) - as_timestamp(states[e].last_changed) >= 60 * delay_minutes %}
+                {% set ns.total = ns.total + 1 %}
+              {% endif %}
+            {% elif state_attr(e, 'unit_of_measurement') == '%' and is_number(s) and 0 <= s|float <= 100 %}
+              {% set ns.total = ns.total + s|float / 100 %}
+            {% else %}
+              {% set ns.valid = false %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.total / (zones | count) if ns.valid and zones | count > 0 else -1 }}
+        {% endif %}
+      weather_factor: >-
+        {% if not outdoor_entity or bonus == 0 %}
+          {{ 0 }}
+        {% else %}
+          {% set s = states(outdoor_entity) %}
+          {% set unit = state_attr(outdoor_entity, 'unit_of_measurement') %}
+          {% if is_number(s) and unit in ['°C','°F','K'] %}
+            {% set t = s|float %}
+            {% set c = (t - 32) * 5 / 9 if unit == '°F' else t - 273.15 if unit == 'K' else t %}
+            {{ [[ (10 - c) / 20, 0 ] | max, 1] | min }}
+          {% else %}
+            {{ -1 }}
+          {% endif %}
+        {% endif %}
+  - alias: Nur mit gültigem Bedarf, aktiver Druckregelung und passenden Grenzen schreiben
+    condition: template
+    value_template: >-
+      {{ 0 <= fraction <= 1 and (weather_factor >= 0 or fraction == 0)
+         and is_number(states(pump)) and state_attr(pump, 'unit_of_measurement') == 'm'
+         and 0.5 <= lower < upper <= 5.0 and 0.5 <= states(pump)|float(0) <= 5.0 }}
+  - variables:
+      target: "{{ [[lower + fraction * (upper - lower + bonus * weather_factor), lower] | max, upper] | min }}"
+      current: "{{ states(pump)|float }}"
+  - variables:
+      next_head: >-
+        {% set step = [[target, current - max_change] | max, current + max_change] | min %}
+        {{ step | round(1) }}
+  - condition: template
+    value_template: "{{ (next_head - current) | abs >= 0.05 }}"
+  - action: number.set_value
+    target:
+      entity_id: !input setpoint
+    data:
+      value: "{{ next_head }}"

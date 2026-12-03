@@ -1,0 +1,12 @@
+{
+  "domain": "grundfos_alpha3",
+  "name": "Grundfos ALPHA3 USB-Bluetooth",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["bluetooth"],
+  "documentation": "https://github.com/joker1501/ha-grundfos-alpha3-ble",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "requirements": [],
+  "version": "0.3.0"
+}

@@ -1,0 +1,11 @@
+{
+  "config": {
+    "step": {"user": {
+      "title": "Pair your ALPHA3",
+      "description": "Enter the address of your ALPHA3 with built-in Bluetooth. Candidates: {devices}. Close Grundfos GO. Press the pump's connect button when its blue light flashes during pairing.",
+      "data": {"address": "Pump Bluetooth address"}
+    }},
+    "error": {"invalid_address": "Enter an address such as AA:BB:CC:DD:EE:FF.", "cannot_connect": "Could not read the ALPHA3 operating state. Check address, adapter and range, disconnect Grundfos GO and confirm pairing at the pump."},
+    "abort": {"already_configured": "Pump already configured."}
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ALPHA3 über Bluetooth koppeln",
+        "description": "Gib die Bluetooth-Adresse deiner ALPHA3 mit eingebautem Bluetooth ein. Erkannte Kandidaten: {devices}. Schließe Grundfos GO und drücke die Verbindungstaste an der richtigen Pumpe, sobald sie beim Koppeln blau blinkt.",
+        "data": {"address": "Bluetooth-Adresse der ALPHA3"}
+      }
+    },
+    "error": {
+      "invalid_address": "Adresse im Format AA:BB:CC:DD:EE:FF eingeben.",
+      "cannot_connect": "Kein gültiger ALPHA3-Betriebszustand empfangen. Prüfe Adresse, Bluetooth-Stick und Reichweite. Trenne Grundfos GO und bestätige das Koppeln an der Pumpe."
+    },
+    "abort": {"already_configured": "Diese Pumpe ist bereits eingerichtet."}
+  }
+}

@@ -1,0 +1,141 @@
+Grundfos ALPHA3 USB-Bluetooth für Home Assistant (0.3.0)
+
+Für eine ALPHA3 mit eingebautem Bluetooth, insbesondere Modell B. Vorgesehen für
+Home Assistant mit lokalem Bluetooth-LE-Stick unter Linux / Home Assistant OS.
+Die Auswahl „Betriebsart“ bietet Normal, Stopp, Minimum und Maximum.
+Normal startet die Pumpe mit der an ihr eingestellten Regelungsart. Minimum und
+Maximum wählen die jeweilige Pumpenkennlinie. Stopp hält die Umwälzung an.
+
+Heizkreise automatisch regeln
+1. Kopiere die beiden Ordner custom_components und blueprints aus der ZIP-Datei
+   in den Konfigurationsordner von Home Assistant. Führe gleichnamige Ordner
+   zusammen. Neben configuration.yaml liegen danach unter anderem
+   blueprints/automation/grundfos_alpha3/heizkreisregelung.yaml und
+   custom_components/grundfos_alpha3/manifest.json. Starte Home Assistant neu
+   und richte die Pumpe wie unter „Einrichten“ beschrieben ein.
+2. Prüfe an der Geräteseite „Regelungsart“, „Betriebsart“ und „Soll-Förderhöhe“.
+   Für die automatische Druckvorgabe braucht die ALPHA3 manuellen Konstantdruck
+   oder Proportionaldruck und die Betriebsart Normal. Eine andere Regelungsart
+   kannst du bei Bedarf in Grundfos GO einstellen. Notiere vorab die bisherige
+   Regelungsart, den Sollwert und die zulässigen Grenzen für deinen Heizkreis.
+3. Öffne Einstellungen > Automationen & Szenen > Vorlagen (Blueprints).
+   Erstelle eine Automation aus „Grundfos ALPHA3 – Förderhöhe nach Heizbedarf“
+   und wähle die Entität „Soll-Förderhöhe“ der richtigen Pumpe.
+4. Wähle pro Heizkreis genau ein Meldesignal. Ein/Aus steht für geöffnet/
+   geschlossen. Bei einem stromlos offenen Antrieb muss ein Relaiszustand ggf.
+   in der bestehenden Heizungssteuerung invertiert werden. Stellventile mit
+   current_position und Sensoren mit Einheit % zählen anteilig. Bei tatsächlicher
+   Endlagenrückmeldung stelle „Öffnungszeit“ auf 0, bei einem Relaissignal
+   trage die Öffnungszeit des thermischen Antriebs ein (Vorgabe 3 Minuten).
+5. Alternativ wähle einen Bedarfssensor deiner Heizungssteuerung in Prozent.
+   Dieser hat Vorrang vor den Einzelkreisen. Beispiel für unterschiedlich große
+   Kreise: Berechne dort 100 × Summe(Öffnungsanteil × Auslegungsdurchfluss)
+   / Summe(Auslegungsdurchflüsse), mit Öffnungsanteilen zwischen 0 und 1.
+6. Trage die untere und obere Soll-Förderhöhe deiner Anlage ein. Beide Werte
+   sind Pflicht und müssen im Bereich der Pumpe liegen. Die Vorlage kann
+   zwischen 0,5 und 5,0 m schreiben. Optional wähle einen Außentemperatursensor
+   und stelle den Kältezuschlag ein. Bei der Vorgabe 0 bleibt der Zuschlag aus.
+7. Speichere die Automation. In ihrer Ablaufverfolgung (Trace) stehen fraction
+   (Bedarfsanteil), weather_factor, target (Ziel) und next_head (nächster
+   Sollwert). Auf der Pumpenseite kannst du Förderhöhe, Durchfluss, Drehzahl
+   und Leistungsaufnahme vergleichen. Ein Drucksollwert legt keine feste
+   Drehzahl oder Wattzahl fest.
+
+Rechenbeispiel (frei gewählte Zahlen, keine Auslegungsempfehlung)
+Bei 1,2 bis 2,8 m und zwei offenen von vier gleich gewichteten Kreisen
+beträgt das Ziel 2,0 m. Bei −10 °C und 0,4 m Kältezuschlag steigt es auf
+2,2 m, weil der Zuschlag ebenfalls mit dem Bedarf von 50 % gewichtet wird.
+Ab +10 °C ist der Zuschlag null. Zwischen −10 °C und +10 °C verläuft er
+linear. Geschlossene Kreise führen zur unteren Grenze, voller Bedarf zur
+oberen Grenze. Die Vorlage nähert sich dem Ziel alle zwei Minuten um maximal
+den eingestellten Schritt (Vorgabe 0,2 m), gerundet auf 0,1 m. Liegt der
+Ausgangswert außerhalb der beiden Zielgrenzen, nähert er sich ebenso schrittweise.
+
+Zusammenspiel mit deiner Heizungssteuerung
+Die Vorlage verstellt ausschließlich die Soll-Förderhöhe. Heizfreigabe,
+Pumpenstopp, Nachlauf, Frostschutz und der vom Wärmeerzeuger benötigte
+Mindestvolumenstrom müssen weiterhin durch deine Anlagenregelung bzw.
+Hydraulik abgedeckt sein. Ist die Pumpe im Stopp, startet die Vorlage sie
+nicht. Bei ausgefallenem Bedarfssignal bleibt die letzte Vorgabe stehen. Das
+gilt bei positivem Bedarf auch, wenn der ausgewählte Temperatursensor bei
+aktivem Zuschlag ausfällt. Ein deaktivierter oder durch AUTOADAPT gesperrter
+Druckregler erhält keinen Schreibbefehl. Um manuell zu regeln, deaktiviere
+die Automation. Der letzte bestätigte Sollwert bleibt dabei eingestellt.
+Wenn deine eigene Automation den kompletten Sollwert bereits berechnet,
+kann sie direkt number.set_value auf „Soll-Förderhöhe“ ausführen. Verwende
+dann nur diese eine Automation als Schreiber für die Förderhöhe.
+
+Messwerte der Integration
+Zusätzlich zur Leistungsaufnahme stellt die Integration den geschätzten
+Volumenstrom (m³/h), die Ist-Förderhöhe (m), die Drehzahl (U/min), das
+Motor-Laufsignal, die geschätzte Medientemperatur und den Energiezähler bereit.
+Weitere Werte sind Regelungsart, Alarmcode (0 = kein gemeldeter Alarm),
+Netzspannung, Motorstrom, Wellenleistung und Motor-/Elektroniktemperatur.
+Welche Werte tatsächlich vorliegen, hängt von der Pumpenversion ab.
+Fehlende Angaben werden als unbekannt angezeigt.
+
+Fein einstellen und Watt ablesen
+„Leistungsaufnahme“ zeigt die von der Pumpe gemeldete elektrische Leistung
+in Watt. Home Assistant aktualisiert den Wert etwa jede Minute sowie nach einem
+Steuerbefehl. Nach einer Änderung kann sich der Verbrauch erst einpendeln.
+
+„Soll-Förderhöhe“ ist im Normalbetrieb mit manueller Konstantdruck- oder
+Proportionaldruckregelung verfügbar. Die Regelungsart lässt sich bei Bedarf
+in Grundfos GO auswählen. Die Auswahl „Normal“ allein wechselt die
+Regelungsart nicht. Nach Verwendung von GO die Verbindung dort wieder trennen.
+Der Regler bietet 0,5 bis 5,0 m in Schritten von 0,1 m. Verwende nur Werte
+im Bereich, den Grundfos GO für deine Pumpe und diese Kennlinie angibt.
+Der Regler stellt den Drucksollwert ein. Wie viele Watt die Pumpe dazu
+benötigt, hängt von der Anlage und den geöffneten Ventilen ab. Im Modus
+AUTOADAPT passt die Pumpe ihre Kennlinie selbst an.
+Auch Automationen können die Soll-Förderhöhe mit number.set_value einstellen.
+Der aktuelle Sollwert wird nach dem Schreiben von der Pumpe zurückgelesen.
+Falls der in GO sichtbare Bereich über 5,0 m reicht, ist der zusätzliche
+Bereich weiterhin über GO zugänglich.
+
+Update von Version 0.1.0 oder 0.2.0
+Kopiere den aktualisierten Ordner grundfos_alpha3 über die alte Version und
+starte Home Assistant neu. Die bestehende Gerätekonfiguration wird übernommen.
+
+Einrichten
+1. Schließe den Bluetooth-Stick am Mini-PC an. Unter „Einstellungen > Geräte &
+   Dienste > Bluetooth“ muss Home Assistant den Adapter erkennen. Nutzt du eine
+   virtuelle Maschine, reiche den USB-Stick zuerst an die Home-Assistant-VM durch.
+   Bei Home Assistant Container muss Home Assistant den BlueZ-Dienst des Hosts
+   erreichen können (siehe Bluetooth-Dokumentation unten).
+2. Entpacke die ZIP-Datei auf deinem Rechner. Kopiere den enthaltenen Ordner
+   custom_components/grundfos_alpha3 in den Home-Assistant-Konfigurationsordner.
+   Neben configuration.yaml muss dann custom_components/grundfos_alpha3/manifest.json
+   liegen. Existiert custom_components bereits, kopiere nur den Unterordner hinein.
+3. Starte Home Assistant neu. Öffne „Einstellungen > Geräte & Dienste >
+   Integration hinzufügen“ und suche „Grundfos ALPHA3 USB-Bluetooth“.
+4. Trenne Grundfos GO von der Pumpe. Im Einrichtungsdialog stehen erkannte
+   Grundfos-Geräte samt Bluetooth-Adresse. Übernimm die Adresse deiner ALPHA3.
+   Falls sie fehlt, öffne unter Bluetooth den Advertisement Monitor und suche die
+   Pumpe in Reichweite. Prüfe bei mehreren Pumpen die Adresse sorgfältig.
+5. Bestätige den Dialog. Wenn das blaue Funksymbol an der Pumpe blinkt, drücke
+   kurz ihre Verbindungstaste. Der Dialog prüft die Kopplung mit einem Lesezugriff.
+6. Öffne die Geräteseite und dort „Betriebsart“. Vergleiche den angezeigten Modus
+   vor dem ersten Schalten mit der Pumpe. Eine Änderung wird zurückgelesen.
+   Bei fehlender Bestätigung zeigt Home Assistant einen Fehler. Prüfe in diesem
+   Fall die tatsächliche Einstellung vor Ort, bevor du den Befehl wiederholst.
+
+Automationen
+Wähle die Aktion „Auswahl: Option auswählen“ (select.select_option), als Ziel
+die Entität „Betriebsart“ deiner ALPHA3 und als Option exakt Normal, Stopp,
+Minimum oder Maximum. Ob und wann deine Heizung die Umwälzung braucht, hängt
+von ihrer Regelung ab.
+
+Bei Verbindungsproblemen
+Bluetooth-Stick und Abstand prüfen, die Handy-App trennen und beim erneuten
+Koppeln auf das blaue Licht achten. Während der Einrichtung und im Minutentakt
+fragt Home Assistant die Betriebsart ab. Die BLE-Verbindung wird nach jedem
+Vorgang wieder freigegeben. Bei anhaltenden Fehlern sind Modellbuchstabe,
+Produktnummer (P/N) und die Home-Assistant-Protokollmeldung hilfreich.
+
+Unabhängige Integration. Grundlage des Pumpenprotokolls:
+https://github.com/Seba65439/esphome-grundfos-alpha3/tree/a214aad560655220afb925f928a36fb7ad4d8ada
+Herstelleranleitung Modell B:
+https://api.grundfos.com/literature/Grundfosliterature-6014909.pdf
+Home Assistant Bluetooth:
+https://www.home-assistant.io/integrations/bluetooth/
