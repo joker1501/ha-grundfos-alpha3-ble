@@ -20,7 +20,10 @@
       "notify_failed": "Bluetooth-Kopplung abgeschlossen. Das Abonnieren der Grundfos-Rückmeldungen ist fehlgeschlagen.",
       "state_read_failed": "Bluetooth-Kopplung abgeschlossen. Beim ersten Lesen hat die Pumpe keinen auswertbaren Betriebszustand geliefert.",
       "exchange_failed": "Fehler während der Pumpenabfrage. Details stehen im HA-Protokoll.",
-      "disconnect_failed": "Der Pumpenwert wurde gelesen. Beim Trennen der Bluetooth-Verbindung ist ein Fehler aufgetreten."
+      "disconnect_failed": "Der Pumpenwert wurde gelesen. Beim Trennen der Bluetooth-Verbindung ist ein Fehler aufgetreten.",
+      "telemetry_without_state": "Elektrische Messdaten empfangen. Die Pumpe bestätigt den für die Steuerung benötigten Betriebszustand noch nicht.",
+      "no_notifications": "Bluetooth gekoppelt, aber bei der Leseprobe keine einzige Rückmeldung empfangen. Prüfe den Empfang am verbindungsfähigen Adapter.",
+      "unrecognised_reply": "Die Pumpe hat Bluetooth-Daten gesendet, aber die Integration konnte die erwartete Antwort nicht lesen. Details stehen im HA-Protokoll."
     },
     "abort": {
       "already_configured": "Diese Pumpe ist bereits eingerichtet."

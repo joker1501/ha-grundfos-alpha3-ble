@@ -9,7 +9,10 @@ from bleak import BleakClient, BleakError
 from bleak_retry_connector import establish_connection
 from homeassistant.components import bluetooth
 
-from .protocol import CHARACTERISTIC, OBJECT, TYPE_HEADER, change_mode, operating_state, replies, request
+from .protocol import (
+    CHARACTERISTIC, CONTROL_ADDRESS, ESPHOME_ADDRESS, OBJECT, TYPE_HEADER,
+    change_mode, operating_state, replies, request,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -86,15 +89,21 @@ def typed_payload(frame, header):
 
 
 class Session:
-    def __init__(self, client):
+    def __init__(self, client, destination=CONTROL_ADDRESS):
         self.client = client
+        self.destination = destination
+        self.notifications = 0
+        self.valid_frames = 0
         self.queue = asyncio.Queue()
         self.buffer = bytearray()
 
     def notified(self, _characteristic, fragment):
+        self.notifications += 1
         self.buffer.extend(fragment)
         for frame in replies(self.buffer):
-            self.queue.put_nowait(frame)
+            self.valid_frames += 1
+            if self.destination == CONTROL_ADDRESS or frame[3] == self.destination:
+                self.queue.put_nowait(frame)
 
     async def send(self, frame):
         await asyncio.sleep(0.16)
@@ -103,13 +112,13 @@ class Session:
                 await asyncio.sleep(0.02)
             await self.client.write_gatt_char(CHARACTERISTIC, frame[start:start + 20], response=False)
 
-    async def read(self, obj, decode, *, apdu_class=10):
+    async def read(self, obj, decode, *, apdu_class=10, timeout=4):
         # Drop earlier state echoes and propagate an outstanding negative acknowledgement.
         while not self.queue.empty():
             if self.queue.get_nowait()[0] == 0x25:
                 raise PumpError("Die Pumpe hat eine Anfrage abgelehnt.")
-        await self.send(request(obj, apdu_class=apdu_class))
-        async with asyncio.timeout(4):
+        await self.send(request(obj, apdu_class=apdu_class, destination=self.destination))
+        async with asyncio.timeout(timeout):
             while True:
                 frame = await self.queue.get()
                 if frame[0] == 0x25:
@@ -143,18 +152,18 @@ class Session:
             if state[:3] != before[:3]:
                 raise PumpError("Die Regelungsart hat sich geändert.")
         # Claim remote control only for an explicit edit.
-        await self.send(change_mode(state, state[1]))
+        await self.send(change_mode(state, state[1], destination=self.destination))
         state = await self.read(OBJECT, operating_state)
         if head is None:
-            await self.send(change_mode(state, mode))
+            await self.send(change_mode(state, mode, destination=self.destination))
         else:
             if state[:3] != before[:3] or head_value(state) is None:
                 raise PumpError("Die Regelungsart hat sich geändert.")
             raw = struct.pack(">f", head * PA_PER_METER)
-            await self.send(request(OBJECT + TYPE_HEADER + state[:3] + raw, write=True))
+            await self.send(request(OBJECT + TYPE_HEADER + state[:3] + raw, write=True, destination=self.destination))
             # Some variants also expose a saved setpoint register. Preserve its limits.
             if register is not None and register[:2] == bytes.fromhex("00 04"):
-                await self.send(request(REGISTER + REGISTER_TYPE + register[:2] + raw + register[6:], write=True))
+                await self.send(request(REGISTER + REGISTER_TYPE + register[:2] + raw + register[6:], write=True, destination=self.destination))
 
         for _ in range(3):
             await asyncio.sleep(0.4)
@@ -172,8 +181,33 @@ class Session:
         except (BleakError, TimeoutError, OSError, NotImplementedError) as err:
             raise PumpError(f"GENI-Benachrichtigungen: {err!r}", reason="notify_failed") from err
         try:
-            return await self.read(OBJECT, operating_state)
-        except (BleakError, TimeoutError, OSError, PumpError) as err:
+            try:
+                return await self.read(OBJECT, operating_state, timeout=8)
+            except TimeoutError:
+                # The ESPHome ALPHA3 reader uses 0xE7. Verify telemetry on
+                # the alternate address before using its operating state.
+                self.destination = (ESPHOME_ADDRESS if self.destination == CONTROL_ADDRESS
+                                    else CONTROL_ADDRESS)
+                self.buffer.clear()
+                await self.read(POWER_OBJECT, lambda f: typed_payload(f, POWER_TYPE), timeout=8)
+            try:
+                return await self.read(OBJECT, operating_state, timeout=8)
+            except (TimeoutError, PumpError) as err:
+                raise PumpError(
+                    f"GENI 0x{self.destination:02X}: Leistungsdaten empfangen, Betriebszustand fehlt.",
+                    reason="telemetry_without_state",
+                ) from err
+        except PumpError as err:
+            if err.reason != "cannot_connect":
+                raise
+            raise PumpError(f"Lesen des Betriebszustands: {err}", reason="state_read_failed") from err
+        except TimeoutError as err:
+            reason = "unrecognised_reply" if self.notifications else "no_notifications"
+            raise PumpError(
+                f"GENI-Erstabfrage: {self.notifications} BLE-Benachrichtigungen, "
+                f"{self.valid_frames} gültige Antworttelegramme.", reason=reason,
+            ) from err
+        except (BleakError, OSError) as err:
             raise PumpError(f"Lesen des Betriebszustands: {err!r}", reason="state_read_failed") from err
 
     async def exchange(self, mode, head, *, setup_only=False):
@@ -210,6 +244,7 @@ class Pump:
         self.hass = hass
         self.address = address
         self.lock = asyncio.Lock()
+        self.destination = CONTROL_ADDRESS
 
     async def exchange(self, mode=None, *, head=None, setup_only=False):
         if head is not None and (mode is not None or not MIN_HEAD <= head <= MAX_HEAD
@@ -228,7 +263,9 @@ class Pump:
                         stage = "pair_failed"
                         await client.pair()
                         stage = "exchange_failed"
-                        result = await Session(client).exchange(mode, head, setup_only=setup_only)
+                        session = Session(client, self.destination)
+                        result = await session.exchange(mode, head, setup_only=setup_only)
+                        self.destination = session.destination
                     except BaseException:
                         # Keep the pairing/read error if cleanup also fails.
                         try:

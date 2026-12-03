@@ -20,7 +20,10 @@
       "notify_failed": "Pairing completed but subscribing to Grundfos notifications failed.",
       "state_read_failed": "Pairing completed but the first read did not return a usable operating state.",
       "exchange_failed": "The pump query failed. See the Home Assistant logs for details.",
-      "disconnect_failed": "The pump was read successfully but closing the Bluetooth connection failed."
+      "disconnect_failed": "The pump was read successfully but closing the Bluetooth connection failed.",
+      "telemetry_without_state": "Electrical telemetry received, but the pump did not confirm the operating state required for control.",
+      "no_notifications": "Paired, but no Bluetooth notifications were received during the read probe. Check reception at the connectable adapter.",
+      "unrecognised_reply": "Bluetooth data arrived, but the expected reply could not be decoded. See the Home Assistant logs."
     },
     "abort": {
       "already_configured": "Pump already configured."

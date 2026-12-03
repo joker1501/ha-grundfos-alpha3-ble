@@ -2,6 +2,8 @@
 import binascii
 
 CHARACTERISTIC = "859cffd1-036e-432a-aa28-1a0085b87ba9"
+CONTROL_ADDRESS = 0x20
+ESPHOME_ADDRESS = 0xE7
 OBJECT = bytes.fromhex("56 00 06")
 # Type 0x012F, version 1, seven bytes of operating state.
 TYPE_HEADER = bytes.fromhex("01 2f 01 00 00 07")
@@ -12,16 +14,16 @@ def checksum(body: bytes) -> bytes:
     return (binascii.crc_hqx(body, 0xFFFF) ^ 0xFFFF).to_bytes(2, "big")
 
 
-def request(payload: bytes, *, write: bool = False, apdu_class: int = 10) -> bytes:
+def request(payload: bytes, *, write: bool = False, apdu_class: int = 10, destination: int = CONTROL_ADDRESS) -> bytes:
     operation = (0x80 if write else 0) | len(payload)
-    body = bytes((4 + len(payload), 0x20, 0xF8, apdu_class, operation)) + payload
+    body = bytes((4 + len(payload), destination, 0xF8, apdu_class, operation)) + payload
     return b"\x27" + body + checksum(body)
 
 
-def change_mode(state: bytes, mode: int) -> bytes:
+def change_mode(state: bytes, mode: int, *, destination: int = CONTROL_ADDRESS) -> bytes:
     if len(state) != 7 or state[0] != 0 or state[1] >= len(MODES) or mode not in range(len(MODES)):
         raise ValueError("Unbekannte ALPHA3-Betriebsart")
-    return request(OBJECT + TYPE_HEADER + bytes((0, mode)) + state[2:], write=True)
+    return request(OBJECT + TYPE_HEADER + bytes((0, mode)) + state[2:], write=True, destination=destination)
 
 
 def replies(buffer: bytearray):
