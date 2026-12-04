@@ -1,5 +1,7 @@
 # Grundfos ALPHA3 Bluetooth für Home Assistant
 
+<img src="custom_components/grundfos_alpha3/brand/icon.png" width="128" height="128" alt="Grundfos ALPHA3">
+
 Inoffizielle Integration für die Grundfos ALPHA3 mit eingebautem Bluetooth. Home Assistant verbindet sich über einen lokalen Bluetooth-LE-Adapter mit der Pumpe.
 
 ## Installation mit HACS
